@@ -13,7 +13,7 @@ def ask(prompt):
     key = os.getenv("GEMINI_API_KEY")
     if not key:
         return None, "no API key"
-    model = os.getenv("GEMINI_MODEL") or "gemini-3.8-flash"
+    model = os.getenv("GEMINI_MODEL") or "gemini-2.0-flash"
     try:
         req = urllib.request.Request(
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",

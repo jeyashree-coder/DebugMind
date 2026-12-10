@@ -142,7 +142,8 @@ st.sidebar.markdown(
 )
 page = st.sidebar.radio(
     "DebugMind",
-    ["Workspace", "Mentor", "Roadmap", "Analytics", "Agent Control Center"],
+    ["Workspace", "Mentor", "Roadmap", "Analytics", "Feedback",
+     "Student Profile", "Demo Comparison", "Agent Control Center"],
     label_visibility="collapsed",
 )
 st.sidebar.caption(
@@ -276,6 +277,24 @@ if page == "Workspace":
         with st.container(border=True):
             st.write(out["mentor"]["text"])
             st.caption(out["mentor"]["source"])
+        st.subheader("Was this mentor response helpful?")
+        rating = st.radio(
+            "Mentor response rating",
+            ["Helpful", "Partially Helpful", "Not Helpful", "Need a Simpler Explanation"],
+            horizontal=True,
+            key=f"feedback_rating_{out['attempt_id']}",
+        )
+        comment = st.text_input(
+            "What could I improve in this explanation?",
+            key=f"feedback_comment_{out['attempt_id']}",
+        )
+        if st.button("Save feedback", key=f"feedback_save_{out['attempt_id']}"):
+            memory.add_feedback(
+                out["attempt_id"], q["id"], out["session"]["id"],
+                rating, comment,
+            )
+            st.success("Feedback saved. It will influence the Learning Strategist.")
+            st.rerun()
 
 elif page == "Mentor":
     render_header("Ask your mentor", "Get a useful hint for your current challenge without being handed the answer.")
@@ -294,7 +313,10 @@ elif page == "Mentor":
     )
     question = st.text_input("What would you like help with?", placeholder="e.g. How should I handle an empty list?")
     if st.button("Ask mentor", type="primary", disabled=not question.strip()):
-        answer = brain.mentor.run(q, code, diagnosis, plan["hint_level"], question)
+        answer = brain.mentor.run(
+            q, code, diagnosis, plan["hint_level"], question,
+            plan["explanation_style"],
+        )
         with st.container(border=True):
             st.write(answer["text"])
             st.caption(answer["source"])
@@ -342,6 +364,93 @@ elif page == "Analytics":
             '<div class="challenge-prompt">Run your first solution in the Workspace to see your progress.</div></div>',
             unsafe_allow_html=True,
         )
+
+elif page == "Feedback":
+    render_header("Feedback history", "See which explanation styles were useful and how they changed later guidance.")
+    rows = memory.feedback("local", False)
+    if rows:
+        st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+        counts = pd.Series([r["rating"] for r in rows]).value_counts()
+        st.bar_chart(counts)
+        prefs = memory.preferences("local")
+        st.info(
+            f"Current preference: {prefs['preferred_style'].replace('_', ' ').title()}. "
+            f"The Learning Strategist considered {len(rows)} stored feedback item(s) "
+            "when building the latest plan."
+        )
+    else:
+        st.info("Submit feedback on a Mentor response in the Workspace. It will appear here and affect future strategy.")
+
+elif page == "Student Profile":
+    render_header("Student profile", "A measurable summary of sessions, mastery, feedback, and learning preferences.")
+    prefs = memory.preferences("local")
+    attempts = memory.attempts("local", False)
+    sessions = memory.sessions("local", False)
+    solved = sorted({a["qid"] for a in attempts if a["success"]})
+    strongest = sorted(report["mastery"], key=report["mastery"].get, reverse=True)
+    weakest = sorted(report["mastery"], key=report["mastery"].get)
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Learning level", prefs["experience_level"].title())
+    c2.metric("Total sessions", len(sessions))
+    c3.metric("Total attempts", len(attempts))
+    c4.metric("Solved questions", len(solved))
+    st.subheader("Learning preferences")
+    st.write(f"Preferred explanation style: **{prefs['preferred_style'].replace('_', ' ').title()}**")
+    st.write(f"Strongest topic: **{strongest[0] if strongest else 'Not enough data'}**")
+    st.write(f"Weakest topic: **{weakest[0] if weakest else 'Not enough data'}**")
+    st.subheader("Personalized recommendation")
+    st.write(plan["reason"])
+    st.subheader("Session progression")
+    if sessions:
+        st.dataframe(pd.DataFrame(sessions), hide_index=True, use_container_width=True)
+    else:
+        st.caption("Run an attempt to begin your first session.")
+
+elif page == "Demo Comparison":
+    render_header("Session 1 vs Session 5", "A reproducible synthetic demonstration kept separate from real learning history.")
+    col_reset, col_seed = st.columns(2)
+    if col_reset.button("Reset demo data"):
+        memory.reset_demo()
+        st.success("Synthetic demo history reset.")
+        st.rerun()
+    if col_seed.button("Create / refresh demo history", type="primary"):
+        memory.seed_demo(QUESTIONS)
+        st.success("Synthetic Session 1-5 history created.")
+        st.rerun()
+    demo_attempts = memory.attempts("vlinder-demo", True)
+    demo_sessions = memory.sessions("vlinder-demo", True)
+    demo_feedback = memory.feedback("vlinder-demo", True)
+    if not demo_attempts:
+        st.info("Create demo history to compare the stored Session 1 and Session 5 profiles.")
+    else:
+        def profile(number):
+            ids = {s["id"] for s in demo_sessions if s["session_number"] == number}
+            rows = [a for a in demo_attempts if a["session_id"] in ids]
+            return rows
+        s1, s5 = profile(1), profile(5)
+        s1_report = brain.evaluator.run(s1)
+        s5_report = brain.evaluator.run(s5)
+        s1_plan = brain.strategist.run(s1_report, s1, [], {"preferred_style": "balanced"}, 1)
+        s5_plan = brain.strategist.run(s5_report, demo_attempts, demo_feedback,
+                                        {"preferred_style": "simpler"}, 5)
+        a, b = st.columns(2)
+        with a:
+            st.subheader("Session 1")
+            st.metric("Stored attempts", len(s1))
+            st.metric("Difficulty", s1_plan["difficulty"])
+            st.write(f"Hint level: **{s1_plan['hint_level']}**")
+            st.write(f"Explanation: **{s1_plan['explanation_style']}**")
+            st.write(s1_plan["reason"])
+        with b:
+            st.subheader("Session 5")
+            st.metric("Stored attempts", len(s5))
+            st.metric("Difficulty", s5_plan["difficulty"])
+            st.write(f"Hint level: **{s5_plan['hint_level']}**")
+            st.write(f"Explanation: **{s5_plan['explanation_style']}**")
+            st.write(s5_plan["reason"])
+        st.subheader("Stored evidence")
+        st.write(pd.DataFrame(demo_feedback)[["session_id", "qid", "rating", "comment"]] if demo_feedback else "No demo feedback")
+        st.caption("Demo uses only synthetic rows tagged is_demo=1 and never changes real local history.")
 
 else:
     render_header("Agent control center", "See how your learning team analyzes code, diagnoses issues, and plans next steps.")
