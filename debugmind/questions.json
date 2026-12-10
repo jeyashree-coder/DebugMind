@@ -1,0 +1,10 @@
+[
+{"id":"sum","topic":"Basics","level":1,"title":"Sum of a list","prompt":"Return the sum of nums.","fn":"total","args":"nums","tests":[[[[1,2,3]],6],[[[]],0],[[[-1,1]],0]],"solution":"return sum(nums)"},
+{"id":"even","topic":"Basics","level":2,"title":"Count even numbers","prompt":"Return how many numbers in nums are even.","fn":"count_even","args":"nums","tests":[[[[1,2,4]],2],[[[]],0],[[[0,-2,3]],2]],"solution":"return sum(n%2==0 for n in nums)"},
+{"id":"rev","topic":"Strings","level":1,"title":"Reverse a string","prompt":"Return s reversed.","fn":"reverse","args":"s","tests":[[["abc"],"cba"],[[""],""]],"solution":"return s[::-1]"},
+{"id":"pal","topic":"Strings","level":2,"title":"Palindrome check","prompt":"Return True if s is a palindrome, ignoring case and non-alphanumerics.","fn":"is_palindrome","args":"s","tests":[[["Madam"],true],[["A man, a plan, a canal: Panama"],true],[["abc"],false]],"solution":"t=[c for c in s.lower() if c.isalnum()]; return t==t[::-1]"},
+{"id":"two","topic":"Hashing","level":2,"title":"Two sum","prompt":"Return indices [i, j], i<j, of the two numbers adding to target.","fn":"two_sum","args":"nums, target","tests":[[[[2,7,11],9],[0,1]],[[[3,2,4],6],[1,2]],[[[3,3],6],[0,1]]],"solution":"return next([i,j] for j in range(len(nums)) for i in range(j) if nums[i]+nums[j]==target)"},
+{"id":"uniq","topic":"Hashing","level":1,"title":"Remove duplicates","prompt":"Return items without duplicates, keeping order.","fn":"unique","args":"items","tests":[[[[1,1,2,1]],[1,2]],[[[]],[]]],"solution":"return list(dict.fromkeys(items))"},
+{"id":"fib","topic":"Recursion","level":2,"title":"Fibonacci","prompt":"Return the nth Fibonacci number (fib(0)=0).","fn":"fib","args":"n","tests":[[[0],0],[[1],1],[[10],55],[[40],102334155]],"solution":"a,b=0,1\n    for _ in range(n): a,b=b,a+b\n    return a"},
+{"id":"flat","topic":"Recursion","level":3,"title":"Flatten nested lists","prompt":"Flatten an arbitrarily nested list.","fn":"flatten","args":"x","tests":[[[[1,[2,[3]],4]],[1,2,3,4]],[[[]],[]]],"solution":"return [z for i in x for z in (flatten(i) if isinstance(i,list) else [i])]"}
+]
