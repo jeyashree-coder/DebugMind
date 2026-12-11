@@ -1,5 +1,6 @@
 import json, os, urllib.request
 from pathlib import Path
+import urllib.error
 
 def load_env(path=Path(__file__).resolve().parents[1] / ".env"):
     if path.exists():
@@ -22,5 +23,9 @@ def ask(prompt):
         with urllib.request.urlopen(req, timeout=40) as r:
             parts = json.load(r)["candidates"][0]["content"]["parts"]
         return "".join(p.get("text", "") for p in parts), None
+    except urllib.error.HTTPError as e:
+        error_details = e.read().decode("utf-8", errors="replace")
+        return None, f"HTTP {e.code}: {error_details}"
+
     except Exception as e:
         return None, f"{type(e).__name__}: {e}"
